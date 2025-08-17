@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ZoomInfo Resource Tracker</title>
+    <script src="https://res.cdn.office.net/teams-js/2.0.0/js/MicrosoftTeams.min.js" crossorigin="anonymous"></script>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            margin: 0;
+            padding: 20px;
+            background: white;
+        }
+        .container {
+            max-width: 600px;
+            margin: 0 auto;
+        }
+        h1 {
+            color: #0078d4;
+            font-size: 24px;
+        }
+        .debug {
+            background: #f0f0f0;
+            padding: 10px;
+            margin: 20px 0;
+            border-radius: 4px;
+            font-family: monospace;
+            font-size: 12px;
+        }
+        .checkbox-group {
+            background: #f9f9f9;
+            border: 1px solid #ccc;
+            border-radius: 8px;
+            padding: 20px;
+            margin-top: 20px;
+        }
+        .checkbox-item {
+            margin: 10px 0;
+        }
+        .status {
+            color: #666;
+            margin-left: 10px;
+        }
+        .error {
+            color: red;
+            padding: 10px;
+            background: #fee;
+            border-radius: 4px;
+            margin: 10px 0;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>ZoomInfo Resource Tracker</h1>
+        
+        <div id="debug" class="debug">
+            <strong>Debug Info:</strong><br>
+            <div id="debugContent">Loading...</div>
+        </div>
+
+        <div id="content">
+            <div class="checkbox-group">
+                <h3>Resources (4 available)</h3>
+                <div id="checkboxes">
+                    <div class="checkbox-item">
+                        <input type="checkbox" id="resource1" onchange="handleCheck(1, this)">
+                        <label for="resource1">ZoomInfo1</label>
+                        <span class="status" id="status1">is free</span>
+                    </div>
+                    <div class="checkbox-item">
+                        <input type="checkbox" id="resource2" onchange="handleCheck(2, this)">
+                        <label for="resource2">ZoomInfo2</label>
+                        <span class="status" id="status2">is free</span>
+                    </div>
+                    <div class="checkbox-item">
+                        <input type="checkbox" id="resource3" onchange="handleCheck(3, this)">
+                        <label for="resource3">ZoomInfo3</label>
+                        <span class="status" id="status3">is free</span>
+                    </div>
+                    <div class="checkbox-item">
+                        <input type="checkbox" id="resource4" onchange="handleCheck(4, this)">
+                        <label for="resource4">ZoomInfo4</label>
+                        <span class="status" id="status4">is free</span>
+                    </div>
+                </div>
+                <p>Current User: <strong id="currentUser">Loading...</strong></p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let currentUser = 'Unknown User';
+        let resourceOwners = {};
+        let debugLog = [];
+
+        function addDebug(msg) {
+            const timestamp = new Date().toISOString().split('T')[1].split('.')[0];
+            debugLog.push(`${timestamp}: ${msg}`);
+            document.getElementById('debugContent').innerHTML = debugLog.join('<br>');
+            console.log(msg);
+        }
+
+        function handleCheck(resourceId, checkbox) {
+            const isChecked = checkbox.checked;
+            const statusEl = document.getElementById(`status${resourceId}`);
+            
+            if (isChecked) {
+                // Check if user already has a resource
+                for (let id in resourceOwners) {
+                    if (resourceOwners[id] === currentUser && id != resourceId) {
+                        alert(`You already claimed Resource ${id}. Release it first.`);
+                        checkbox.checked = false;
+                        return;
+                    }
+                }
+                resourceOwners[resourceId] = currentUser;
+                statusEl.textContent = `is being used by ${currentUser}`;
+            } else {
+                if (resourceOwners[resourceId] && resourceOwners[resourceId] !== currentUser) {
+                    alert(`You can't release this - it's owned by ${resourceOwners[resourceId]}`);
+                    checkbox.checked = true;
+                    return;
+                }
+                delete resourceOwners[resourceId];
+                statusEl.textContent = 'is free';
+            }
+        }
+
+        // Initialize when page loads
+        window.onload = function() {
+            addDebug('Page loaded');
+            addDebug(`URL: ${window.location.href}`);
+            addDebug(`In iframe: ${window.parent !== window.self}`);
+            
+            // Try to initialize Teams
+            if (typeof microsoftTeams !== 'undefined') {
+                addDebug('Teams SDK found, initializing...');
+                try {
+                    microsoftTeams.app.initialize().then(() => {
+                        addDebug('Teams initialized successfully');
+                        
+                        microsoftTeams.app.getContext().then((context) => {
+                            addDebug('Got Teams context');
+                            currentUser = context.user?.displayName || 
+                                         context.user?.userPrincipalName || 
+                                         'Teams User';
+                            document.getElementById('currentUser').textContent = currentUser;
+                            addDebug(`User: ${currentUser}`);
+                            
+                            // Notify success
+                            microsoftTeams.app.notifySuccess();
+                            addDebug('Notified Teams of success');
+                        }).catch(err => {
+                            addDebug(`Context error: ${err.message}`);
+                            currentUser = 'Local User';
+                            document.getElementById('currentUser').textContent = currentUser;
+                        });
+                    }).catch(err => {
+                        addDebug(`Teams init error: ${err.message}`);
+                        currentUser = 'Local User';
+                        document.getElementById('currentUser').textContent = currentUser;
+                    });
+                } catch (e) {
+                    addDebug(`Exception: ${e.message}`);
+                    currentUser = 'Local User';
+                    document.getElementById('currentUser').textContent = currentUser;
+                }
+            } else {
+                addDebug('Teams SDK not found - running in browser mode');
+                currentUser = 'Browser User';
+                document.getElementById('currentUser').textContent = currentUser;
+            }
+        };
+    </script>
+</body>
+</html>

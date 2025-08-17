@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>ZoomInfo Resource Tracker</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <script src="https://res.cdn.office.net/teams-js/2.0.0/js/MicrosoftTeams.min.js"></script>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body { 
+            font-family: 'Segoe UI', system-ui, sans-serif;
+            padding: 20px;
+            background: #fff;
+            color: #323130;
+        }
+        h1 { 
+            color: #0078d4; 
+            margin-bottom: 20px; 
+            font-size: 28px;
+            font-weight: 600;
+        }
+        .container { max-width: 800px; margin: 0 auto; }
+        .resource-box {
+            background: #f5f5f5;
+            border: 2px solid #e1e1e1;
+            border-radius: 8px;
+            padding: 20px;
+            margin-bottom: 20px;
+        }
+        .resource-item {
+            background: white;
+            padding: 12px 16px;
+            margin: 8px 0;
+            border-radius: 4px;
+            display: flex;
+            align-items: center;
+            transition: all 0.2s;
+        }
+        .resource-item:hover { box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
+        .resource-item input { 
+            width: 18px; 
+            height: 18px; 
+            margin-right: 12px;
+            cursor: pointer;
+        }
+        .resource-item label { 
+            flex: 1; 
+            cursor: pointer;
+            font-size: 16px;
+        }
+        .status { 
+            color: #605e5c; 
+            font-size: 14px;
+            font-style: italic;
+        }
+        .user-info {
+            background: #e1dfdd;
+            padding: 16px;
+            border-radius: 4px;
+            margin-top: 20px;
+            font-size: 16px;
+        }
+        .user-info strong { color: #0078d4; }
+        .loading {
+            text-align: center;
+            padding: 40px;
+            color: #605e5c;
+        }
+        .error {
+            background: #fde7e9;
+            color: #a80000;
+            padding: 16px;
+            border-radius: 4px;
+            margin: 20px 0;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🔍 ZoomInfo Resource Tracker</h1>
+        
+        <div id="loading" class="loading">
+            <h3>Initializing...</h3>
+            <p>Connecting to Microsoft Teams</p>
+        </div>
+
+        <div id="main" style="display: none;">
+            <div class="resource-box">
+                <h3 style="margin-bottom: 16px;">Available Resources (4)</h3>
+                
+                <div class="resource-item">
+                    <input type="checkbox" id="r1" onchange="handleCheck(1, this)">
+                    <label for="r1">ZoomInfo Account 1</label>
+                    <span class="status" id="s1">Available</span>
+                </div>
+                
+                <div class="resource-item">
+                    <input type="checkbox" id="r2" onchange="handleCheck(2, this)">
+                    <label for="r2">ZoomInfo Account 2</label>
+                    <span class="status" id="s2">Available</span>
+                </div>
+                
+                <div class="resource-item">
+                    <input type="checkbox" id="r3" onchange="handleCheck(3, this)">
+                    <label for="r3">ZoomInfo Account 3</label>
+                    <span class="status" id="s3">Available</span>
+                </div>
+                
+                <div class="resource-item">
+                    <input type="checkbox" id="r4" onchange="handleCheck(4, this)">
+                    <label for="r4">ZoomInfo Account 4</label>
+                    <span class="status" id="s4">Available</span>
+                </div>
+                
+                <div class="user-info">
+                    Current User: <strong id="currentUser">Unknown</strong>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let currentUser = 'Guest User';
+        let resources = {};
+        let initialized = false;
+
+        function handleCheck(id, checkbox) {
+            if (!initialized) {
+                alert('Please wait for initialization to complete');
+                checkbox.checked = false;
+                return;
+            }
+
+            const statusEl = document.getElementById('s' + id);
+            
+            if (checkbox.checked) {
+                // Check if user already owns a resource
+                for (let rid in resources) {
+                    if (resources[rid] === currentUser && rid != id) {
+                        alert('You already have Resource ' + rid + '. Please release it first.');
+                        checkbox.checked = false;
+                        return;
+                    }
+                }
+                
+                resources[id] = currentUser;
+                statusEl.textContent = 'Used by ' + currentUser;
+                statusEl.style.color = '#d83b01';
+            } else {
+                if (resources[id] && resources[id] !== currentUser) {
+                    alert('Cannot release - owned by ' + resources[id]);
+                    checkbox.checked = true;
+                    return;
+                }
+                delete resources[id];
+                statusEl.textContent = 'Available';
+                statusEl.style.color = '#107c10';
+            }
+        }
+
+        // Initialize app
+        window.addEventListener('DOMContentLoaded', function() {
+            console.log('Page loaded, attempting Teams initialization...');
+            
+            // Show main content after a short delay
+            setTimeout(function() {
+                document.getElementById('loading').style.display = 'none';
+                document.getElementById('main').style.display = 'block';
+                initialized = true;
+            }, 1000);
+
+            // Try Teams initialization
+            if (typeof microsoftTeams !== 'undefined') {
+                try {
+                    microsoftTeams.app.initialize().then(function() {
+                        console.log('Teams SDK initialized');
+                        
+                        microsoftTeams.app.getContext().then(function(context) {
+                            currentUser = context.user?.displayName || 
+                                        context.user?.userPrincipalName || 
+                                        'Teams User';
+                            document.getElementById('currentUser').textContent = currentUser;
+                            console.log('User:', currentUser);
+                            
+                            microsoftTeams.app.notifySuccess();
+                        }).catch(function(err) {
+                            console.error('Context error:', err);
+                        });
+                    }).catch(function(err) {
+                        console.error('Teams init error:', err);
+                    });
+                } catch (e) {
+                    console.error('Teams exception:', e);
+                }
+            } else {
+                console.log('Teams SDK not available - browser mode');
+                currentUser = 'Browser User (' + new Date().toLocaleTimeString() + ')';
+                document.getElementById('currentUser').textContent = currentUser;
+            }
+        });
+    </script>
+</body>
+</html>
